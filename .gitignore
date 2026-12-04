@@ -1,0 +1,8 @@
+.venv/
+.bootstrap/
+.env
+__pycache__/
+*.pyc
+*.egg-info/
+.runtime/
+dist/

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bmw-ai-mcp"
+version = "0.1.0"
+description = "BMW AI assistant ByteBot V2 tools over stateless Streamable HTTP"
+requires-python = ">=3.11"
+dependencies = [
+  "cryptography>=43,<51",
+  "fastmcp>=2.14,<3",
+  "httpx>=0.28,<1",
+  "httpx-sse>=0.4,<1",
+  "pydantic>=2.11,<3",
+  "pydantic-settings>=2.10,<3",
+]
+
+[project.scripts]
+bmw-ai-mcp = "bmw_ai_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bmw_ai_mcp"]
