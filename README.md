@@ -60,6 +60,53 @@ uv run bmw-ai-mcp
 
 未填凭据时服务仍可启动和发现工具，但业务调用会明确报配置错误。不要把应用密钥、Token 或签名放入聊天、工具参数或版本库；`.env` 已忽略。应用配置为所有调用者共享，服务本身没有远程客户端认证，不要将此服务裸露到公网。
 
+### 平台通过 FastMCP CLI 按文件部署
+
+若平台只能指定 Python 启动文件，并自动使用 `fastmcp run` 加载，使用项目根目录的 [mcp_entry.py](mcp_entry.py)。该文件通过包导入创建服务，并暴露全局 `mcp` 实例；不要直接填写 `src/bmw_ai_mcp/server.py`，否则按独立文件加载时包内相对导入会失败。
+
+构建阶段需要安装项目本身，不能仅安装第三方依赖。在包含 `pyproject.toml` 的项目根目录执行：
+
+```bash
+python -m pip install .
+```
+
+已有 uv 构建流程可继续使用 `uv sync --locked --no-dev`，但运行时必须使用同一虚拟环境中的 `fastmcp`。部署目录中须保留 `mcp_entry.py`；它是源码部署入口，不随 wheel 安装到项目根目录。
+
+平台配置示例（假设项目根目录为 `/app`）：
+
+| 配置项 | 值 |
+|---|---|
+| 工作目录 | `/app` |
+| Python 启动文件 | `mcp_entry.py` |
+| 服务对象（如果有此字段） | `mcp`；支持对象后缀时也可填 `mcp_entry.py:mcp` |
+| 传输协议 | Streamable HTTP（`http` / `streamable-http`），不是旧 SSE |
+| 监听地址 | `0.0.0.0` |
+| 端口 | `8000` 或平台要求的端口 |
+| MCP 路径 | `/mcp` |
+| 健康检查路径 | `/health` |
+
+平台最终应执行类似命令：
+
+```bash
+fastmcp run mcp_entry.py --transport http --host 0.0.0.0 --port 8000 --path /mcp
+```
+
+在平台的**进程环境变量**中设置以下值，以保持项目原有的无状态 HTTP 和 JSON 响应行为；不要把 `FASTMCP_*` 写入项目 `.env`，该文件只接受项目声明的 `BMW_*` 配置：
+
+```env
+FASTMCP_HOST=0.0.0.0
+FASTMCP_PORT=8000
+FASTMCP_STREAMABLE_HTTP_PATH=/mcp
+FASTMCP_STATELESS_HTTP=true
+FASTMCP_JSON_RESPONSE=true
+```
+
+命令行的 host、port、path 参数优先于上述环境变量。业务配置继续通过平台环境变量中的 `BMW_*` 提供。
+
+此模式由 FastMCP CLI 启动服务，不执行 `server.main()`，因此 `BMW_MCP_HOST`、`BMW_MCP_PORT` 和项目的 `BMW_MCP_SSL_CERTFILE` / `BMW_MCP_SSL_KEYFILE` 不控制 CLI 的监听或 TLS。若需要项目原生 HTTPS，继续使用 `bmw-ai-mcp` 命令入口；固定 CLI 部署模式下应由受控网关提供 TLS、认证和访问控制。
+
+如果平台只执行 `fastmcp run mcp_entry.py` 而没有开启 HTTP，默认会使用 stdio，不能通过 IP 访问；必须在平台选择 HTTP 传输或让其传入 `--transport http`。只更换启动文件不能改变这一点。
+
 ### 手机/真机通过内网 IP 访问
 
 手机和运行 MCP 的电脑需在同一可互通的局域网。服务默认监听 `0.0.0.0:8000`，客户端使用电脑当前的私有 LAN IP（例如 `192.168.1.10`）访问，而不是 `0.0.0.0` 或 `127.0.0.1`。已有 `.env` 或进程环境变量仍会覆盖默认值；若原来设为 `127.0.0.1`，修改后重启服务：

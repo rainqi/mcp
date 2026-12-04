@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import httpx
 from fastmcp import Client
+from fastmcp.utilities.mcp_server_config.v1.sources.filesystem import FileSystemSource
 from pydantic import SecretStr, ValidationError
 
 from bmw_ai_mcp.client import (
@@ -410,6 +411,14 @@ class ByteBotClientTests(unittest.IsolatedAsyncioTestCase):
             error = await client.call_tool("create_conversation", {"request": IDENTITY}, raise_on_error=False)
             self.assertTrue(error.is_error)
             self.assertIsNone(error.structured_content)
+
+    async def test_deployment_entry_loads_with_fastmcp_file_discovery(self) -> None:
+        entry = Path(__file__).resolve().parents[1] / "mcp_entry.py"
+        with patch("bmw_ai_mcp.server.Settings", return_value=settings()):
+            server = await FileSystemSource(path=str(entry)).load_server()
+        async with Client(server) as client:
+            tools = await client.list_tools()
+            self.assertEqual({tool.name for tool in tools}, {"create_conversation", "send_message", "end_conversation"})
 
     async def test_stateless_http_initialization_and_tools_without_session_id(self) -> None:
         app = create_server(Fixture().client()).http_app(
